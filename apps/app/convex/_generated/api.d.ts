@@ -31,6 +31,7 @@ import type * as productReports from "../productReports.js";
 import type * as productSearch from "../productSearch.js";
 import type * as productStats from "../productStats.js";
 import type * as products from "../products.js";
+import type * as reportsDigest from "../reportsDigest.js";
 import type * as reviews from "../reviews.js";
 import type * as savedSearches from "../savedSearches.js";
 import type * as schema_banners from "../schema/banners.js";
@@ -94,6 +95,7 @@ declare const fullApi: ApiFromModules<{
   productSearch: typeof productSearch;
   productStats: typeof productStats;
   products: typeof products;
+  reportsDigest: typeof reportsDigest;
   reviews: typeof reviews;
   savedSearches: typeof savedSearches;
   "schema/banners": typeof schema_banners;

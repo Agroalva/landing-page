@@ -1,6 +1,10 @@
 import { ConvexError, v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { authComponent } from "./auth";
+import { requireAdmin } from "./lib/admin";
+import { listingStatusValidator } from "./schema/products";
 import { productReportReasonValidator } from "./schema/productReports";
 
 const MAX_DETAILS_LENGTH = 500;
@@ -85,5 +89,123 @@ export const hasReported = query({
             )
             .first();
         return report !== null;
+    },
+});
+
+async function getDisplayName(ctx: QueryCtx, userId: string) {
+    const profile = await ctx.db
+        .query("profiles")
+        .withIndex("by_userId", (q) => q.eq("userId", userId))
+        .first();
+    return profile?.displayName || "Usuario de Agroalva";
+}
+
+// Admin panel: pending listing reports, oldest first.
+export const listPending = query({
+    args: { limit: v.optional(v.number()) },
+    returns: v.array(v.object({
+        _id: v.id("productReports"),
+        productId: v.id("products"),
+        reportedBy: v.string(),
+        reporterName: v.string(),
+        reason: productReportReasonValidator,
+        details: v.optional(v.string()),
+        createdAt: v.number(),
+        product: v.union(v.object({
+            name: v.string(),
+            description: v.optional(v.string()),
+            authorId: v.string(),
+            authorName: v.string(),
+            status: v.optional(listingStatusValidator),
+            imageUrl: v.union(v.string(), v.null()),
+        }), v.null()),
+    })),
+    handler: async (ctx, args) => {
+        await requireAdmin(ctx);
+        const reports = await ctx.db
+            .query("productReports")
+            .withIndex("by_status_createdAt", (q) => q.eq("status", "pending"))
+            .order("asc")
+            .take(Math.min(Math.max(args.limit || 50, 1), 100));
+
+        return await Promise.all(reports.map(async (report) => {
+            const product = await ctx.db.get(report.productId);
+            const firstImageId = product?.mediaIds?.[0];
+            return {
+                _id: report._id,
+                productId: report.productId,
+                reportedBy: report.reportedBy,
+                reporterName: await getDisplayName(ctx, report.reportedBy),
+                reason: report.reason,
+                details: report.details,
+                createdAt: report.createdAt,
+                product: product ? {
+                    name: product.name,
+                    description: product.description,
+                    authorId: product.authorId,
+                    authorName: await getDisplayName(ctx, product.authorId),
+                    status: product.status,
+                    imageUrl: firstImageId ? await ctx.storage.getUrl(firstImageId) : null,
+                } : null,
+            };
+        }));
+    },
+});
+
+export const resolve = mutation({
+    args: {
+        reportId: v.id("productReports"),
+        status: v.union(v.literal("reviewed"), v.literal("dismissed")),
+    },
+    returns: v.null(),
+    handler: async (ctx, args) => {
+        await requireAdmin(ctx);
+        const report = await ctx.db.get(args.reportId);
+        if (!report) {
+            return null;
+        }
+
+        await ctx.db.patch(report._id, {
+            status: args.status,
+            updatedAt: Date.now(),
+        });
+        return null;
+    },
+});
+
+async function markPendingReportsReviewed(ctx: MutationCtx, productId: Id<"products">) {
+    const reports = await ctx.db
+        .query("productReports")
+        .withIndex("by_productId", (q) => q.eq("productId", productId))
+        .collect();
+    const now = Date.now();
+    for (const report of reports) {
+        if (report.status === "pending") {
+            await ctx.db.patch(report._id, { status: "reviewed", updatedAt: now });
+        }
+    }
+}
+
+// Pauses the reported listing (it disappears from the feed and search, like
+// when its author pauses it) and marks every pending report on it as reviewed.
+export const pauseProduct = mutation({
+    args: { reportId: v.id("productReports") },
+    returns: v.null(),
+    handler: async (ctx, args) => {
+        await requireAdmin(ctx);
+        const report = await ctx.db.get(args.reportId);
+        if (!report) {
+            return null;
+        }
+
+        const product = await ctx.db.get(report.productId);
+        if (product && (product.status ?? "active") === "active") {
+            await ctx.db.patch(product._id, {
+                status: "paused",
+                statusUpdatedAt: Date.now(),
+            });
+        }
+        await markPendingReportsReviewed(ctx, report.productId);
+        return null;
     },
 });
