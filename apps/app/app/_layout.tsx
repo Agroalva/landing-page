@@ -175,6 +175,7 @@ function AppContent() {
         <Stack.Screen name="chat/[id]" options={{ presentation: "card" }} />
         <Stack.Screen name="notifications" options={{ presentation: "card" }} />
         <Stack.Screen name="saved-searches" options={{ presentation: "card" }} />
+        <Stack.Screen name="blocked-users" options={{ presentation: "card" }} />
         <Stack.Screen name="field-pulse" options={{ presentation: "card" }} />
         <Stack.Screen name="edit-profile" options={{ presentation: "modal" }} />
         <Stack.Screen name="edit-product/[id]" options={{ presentation: "modal" }} />

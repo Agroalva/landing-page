@@ -217,6 +217,22 @@ export default function SettingsScreen() {
 
         {/* Privacy Section */}
         <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Privacidad</Text>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => router.push("/blocked-users" as Href)}
+          >
+            <View style={styles.menuItemLeft}>
+              <Ionicons name="ban-outline" size={22} color="#2E7D32" />
+              <Text style={styles.menuText}>Usuarios bloqueados</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#9E9E9E" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Legal Section */}
+        <View style={styles.section}>
           <Text style={styles.sectionTitle}>Legal</Text>
           
           <TouchableOpacity

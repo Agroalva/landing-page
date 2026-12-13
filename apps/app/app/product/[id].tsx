@@ -264,7 +264,10 @@ export default function ProductDetailScreen() {
       // Navigate to chat with conversationId (replace modal)
       router.replace(`/chat/${conversationId}`);
     } catch (error: any) {
-      Alert.alert("Error", error?.message || "No se pudo iniciar la conversación");
+      Alert.alert(
+        "Error",
+        typeof error?.data === "string" ? error.data : "No se pudo iniciar la conversación"
+      );
     }
   };
 

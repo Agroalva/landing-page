@@ -212,6 +212,65 @@ export default function ChatScreen() {
     api.users.getByUserId,
     otherMemberId ? { userId: otherMemberId } : "skip"
   );
+  const isOtherMemberBlocked = useQuery(
+    api.userBlocks.isBlocked,
+    otherMemberId ? { userId: otherMemberId } : "skip"
+  );
+  const blockUser = useMutation(api.userBlocks.block);
+  const unblockUser = useMutation(api.userBlocks.unblock);
+
+  const handleUnblock = async () => {
+    if (!otherMemberId) return;
+    try {
+      await unblockUser({ userId: otherMemberId });
+    } catch (error: any) {
+      Alert.alert("Error", typeof error?.data === "string" ? error.data : "No se pudo desbloquear");
+    }
+  };
+
+  const confirmBlock = () => {
+    if (!otherMemberId) return;
+    const userId = otherMemberId;
+    const name = otherMemberProfile?.displayName || "este usuario";
+    Alert.alert(
+      "Bloquear usuario",
+      `${name} no podrá enviarte mensajes y dejarás de ver sus publicaciones en las búsquedas. Puedes desbloquearlo desde Configuración.`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Bloquear",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await blockUser({ userId });
+            } catch (error: any) {
+              Alert.alert("Error", typeof error?.data === "string" ? error.data : "No se pudo bloquear");
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const openConversationMenu = () => {
+    if (!otherMemberId) return;
+    Alert.alert(otherMemberProfile?.displayName || "Conversación", undefined, [
+      {
+        text: "Ver perfil",
+        onPress: () => router.push(`/user-profile/${otherMemberId}`),
+      },
+      isOtherMemberBlocked
+        ? { text: "Desbloquear usuario", onPress: handleUnblock }
+        : { text: "Bloquear usuario", style: "destructive", onPress: confirmBlock },
+      { text: "Cancelar", style: "cancel" },
+    ]);
+  };
+
+  const showSendError = (error: any) => {
+    if (typeof error?.data === "string") {
+      Alert.alert("No se pudo enviar", error.data);
+    }
+  };
 
   // Mark messages as read when viewing (and when new ones arrive while viewing)
   const incomingMessageCount = useMemo(
@@ -293,14 +352,16 @@ export default function ChatScreen() {
       }
       await sendMessage({ conversationId, text: caption, mediaId });
       scrollToBottomSoon();
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to send photo:", error);
       // Restore the preview and caption so the user can retry.
       setSelectedImage(image);
       setMessage(caption);
       Alert.alert(
         "No se pudo enviar la foto",
-        "Revisa tu conexión e intenta nuevamente."
+        typeof error?.data === "string"
+          ? error.data
+          : "Revisa tu conexión e intenta nuevamente."
       );
     } finally {
       setOutgoingPhoto(null);
@@ -335,6 +396,7 @@ export default function ChatScreen() {
       console.error("Failed to send message:", error);
       // Restore message on error
       setMessage(messageText);
+      showSendError(error);
     } finally {
       setIsSending(false);
     }
@@ -436,11 +498,9 @@ export default function ChatScreen() {
 
         <TouchableOpacity
           style={styles.moreButton}
-          onPress={() => {
-            if (otherMemberId) {
-              router.push(`/user-profile/${otherMemberId}`);
-            }
-          }}
+          onPress={openConversationMenu}
+          accessibilityRole="button"
+          accessibilityLabel="Opciones de la conversación"
         >
           <Ionicons name="ellipsis-vertical" size={20} color="#212121" />
         </TouchableOpacity>
@@ -518,58 +578,71 @@ export default function ChatScreen() {
           </View>
         )}
 
-        {/* Input Bar */}
-        <View style={styles.inputContainer}>
-          <TouchableOpacity
-            style={styles.attachButton}
-            onPress={handleAttach}
-            disabled={isSending}
-            accessibilityRole="button"
-            accessibilityLabel="Adjuntar foto"
-          >
-            <Ionicons
-              name="camera-outline"
-              size={24}
-              color={isSending ? "#BDBDBD" : "#2E7D32"}
-            />
-          </TouchableOpacity>
-          <View style={styles.inputWrapper}>
-            <TextInput
-              ref={messageInputRef}
-              style={styles.input}
-              placeholder={
-                selectedImage ? "Agrega un mensaje..." : "Escribe un mensaje..."
-              }
-              value={message}
-              onChangeText={setMessage}
-              multiline
-              placeholderTextColor="#9E9E9E"
-              editable={!isSending}
-            />
+        {isOtherMemberBlocked && (
+          <View style={styles.blockedBanner}>
+            <Text style={styles.blockedBannerText}>
+              Bloqueaste a este usuario. Desbloquéalo para enviarle mensajes.
+            </Text>
+            <TouchableOpacity onPress={handleUnblock} accessibilityRole="button">
+              <Text style={styles.blockedBannerAction}>Desbloquear</Text>
+            </TouchableOpacity>
           </View>
+        )}
 
-          <TouchableOpacity
-            style={[
-              styles.sendButton,
-              canSend && styles.sendButtonActive,
-              isSending && styles.sendButtonActive,
-            ]}
-            onPress={handleSend}
-            disabled={!canSend}
-            accessibilityRole="button"
-            accessibilityLabel={selectedImage ? "Enviar foto" : "Enviar mensaje"}
-          >
-            {isSending ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
+        {/* Input Bar */}
+        {!isOtherMemberBlocked && (
+          <View style={styles.inputContainer}>
+            <TouchableOpacity
+              style={styles.attachButton}
+              onPress={handleAttach}
+              disabled={isSending}
+              accessibilityRole="button"
+              accessibilityLabel="Adjuntar foto"
+            >
               <Ionicons
-                name="send"
-                size={20}
-                color={canSend ? "#FFFFFF" : "#9E9E9E"}
+                name="camera-outline"
+                size={24}
+                color={isSending ? "#BDBDBD" : "#2E7D32"}
               />
-            )}
-          </TouchableOpacity>
-        </View>
+            </TouchableOpacity>
+            <View style={styles.inputWrapper}>
+              <TextInput
+                ref={messageInputRef}
+                style={styles.input}
+                placeholder={
+                  selectedImage ? "Agrega un mensaje..." : "Escribe un mensaje..."
+                }
+                value={message}
+                onChangeText={setMessage}
+                multiline
+                placeholderTextColor="#9E9E9E"
+                editable={!isSending}
+              />
+            </View>
+
+            <TouchableOpacity
+              style={[
+                styles.sendButton,
+                canSend && styles.sendButtonActive,
+                isSending && styles.sendButtonActive,
+              ]}
+              onPress={handleSend}
+              disabled={!canSend}
+              accessibilityRole="button"
+              accessibilityLabel={selectedImage ? "Enviar foto" : "Enviar mensaje"}
+            >
+              {isSending ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons
+                  name="send"
+                  size={20}
+                  color={canSend ? "#FFFFFF" : "#9E9E9E"}
+                />
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
       </KeyboardAvoidingView>
 
       <ImageViewerModal
@@ -755,6 +828,28 @@ const styles = StyleSheet.create({
     height: 40,
     justifyContent: "center",
     alignItems: "center",
+  },
+  blockedBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    padding: 16,
+    paddingBottom: 28,
+    backgroundColor: "#FFFFFF",
+    borderTopWidth: 1,
+    borderTopColor: "#EEEEEE",
+  },
+  blockedBannerText: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 20,
+    color: "#616161",
+  },
+  blockedBannerAction: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#2E7D32",
   },
   inputContainer: {
     flexDirection: "row",

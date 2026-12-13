@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
-import { CalendarDays, Flag, MessageCircle, Pencil, ShieldCheck, Star, UserRound } from "lucide-react";
+import { Ban, CalendarDays, Flag, LockOpen, MessageCircle, Pencil, ShieldCheck, Star, UserRound } from "lucide-react";
 import { api, type Id } from "@/lib/convex-api";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import type { MarketplaceListing } from "@/lib/marketplace";
@@ -32,6 +32,10 @@ export function PublicProfile({ userId }: { userId: string }) {
     );
     const ensureConversation = useMutation(api.conversations.ensureConversation);
     const reportReview = useMutation(api.reviews.report);
+    const isBlocked = useQuery(api.userBlocks.isBlocked, isAuthenticated ? { userId } : "skip");
+    const blockUser = useMutation(api.userBlocks.block);
+    const unblockUser = useMutation(api.userBlocks.unblock);
+    const [isUpdatingBlock, setIsUpdatingBlock] = useState(false);
     const isOwnProfile = user?.id === userId;
 
     if (profile === undefined) {
@@ -60,6 +64,27 @@ export function PublicProfile({ userId }: { userId: string }) {
         } catch (error) {
             setActionError(getErrorMessage(error));
             setIsOpeningChat(false);
+        }
+    };
+
+    const toggleBlock = async () => {
+        if (!isAuthenticated) {
+            router.push(`/sign-in?redirect=${encodeURIComponent(`/profile/${userId}`)}`);
+            return;
+        }
+        const confirmed = isBlocked
+            ? window.confirm(`¿Desbloquear a ${profile.displayName}?`)
+            : window.confirm(`¿Bloquear a ${profile.displayName}? No va a poder enviarte mensajes y vas a dejar de ver sus publicaciones en las búsquedas. Podés desbloquearlo desde Editar perfil.`);
+        if (!confirmed) return;
+        setIsUpdatingBlock(true);
+        setActionError(null);
+        try {
+            if (isBlocked) await unblockUser({ userId });
+            else await blockUser({ userId });
+        } catch (error) {
+            setActionError(getErrorMessage(error));
+        } finally {
+            setIsUpdatingBlock(false);
         }
     };
 
@@ -100,6 +125,7 @@ export function PublicProfile({ userId }: { userId: string }) {
                             )}
                         </div>
                         {profile.bio && <p className="mt-3 max-w-2xl leading-7 text-stone-600">{profile.bio}</p>}
+                        {isBlocked && <p className="mt-3 inline-flex rounded-full bg-stone-200/70 px-3 py-1 text-xs font-bold text-stone-700">Bloqueaste a este usuario</p>}
                         <p className="mt-4 flex items-center gap-2 text-sm text-stone-500">
                             <CalendarDays className="size-4" /> En Agroalva desde {formatShortDate(profile.createdAt)}
                         </p>
@@ -111,6 +137,9 @@ export function PublicProfile({ userId }: { userId: string }) {
                             </Button>
                             <Button asChild variant="outline" className="h-11 rounded-full border-emerald-800/30 bg-white px-6 text-emerald-900">
                                 <Link href={`/review/${userId}`}><Star className="size-4" /> {myReview ? "Editar mi reseña" : "Calificar usuario"}</Link>
+                            </Button>
+                            <Button type="button" variant="ghost" onClick={toggleBlock} disabled={isUpdatingBlock || (isAuthenticated && isBlocked === undefined)} className={`h-10 rounded-full px-6 ${isBlocked ? "text-emerald-800" : "text-red-700 hover:text-red-800"}`}>
+                                {isBlocked ? <LockOpen className="size-4" /> : <Ban className="size-4" />} {isBlocked ? "Desbloquear usuario" : "Bloquear usuario"}
                             </Button>
                         </div>
                     )}

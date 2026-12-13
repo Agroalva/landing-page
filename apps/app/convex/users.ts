@@ -261,6 +261,19 @@ export const cleanupUserData = internalMutation({
             await ctx.db.delete(product._id);
         }
 
+        // 4a) Delete blocks made by or against the user
+        const blocksByUser = await ctx.db
+            .query("userBlocks")
+            .withIndex("by_blocker", (q) => q.eq("blockerId", userId))
+            .collect();
+        const blocksOfUser = await ctx.db
+            .query("userBlocks")
+            .withIndex("by_blocked", (q) => q.eq("blockedId", userId))
+            .collect();
+        for (const block of [...blocksByUser, ...blocksOfUser]) {
+            await ctx.db.delete(block._id);
+        }
+
         // 4b) Delete listing reports submitted by the user
         const submittedProductReports = await ctx.db
             .query("productReports")

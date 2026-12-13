@@ -1,9 +1,10 @@
 import { query, mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { authComponent } from "./auth";
 import { internal } from "./_generated/api";
 import { recordProductContact } from "./productStats";
 import { productContactSourceValidator } from "./schema/productStats";
+import { getMessagingBlockMessage } from "./lib/blocks";
 
 // Ensure a conversation exists between members, create if not
 export const ensureConversation = mutation({
@@ -22,6 +23,16 @@ export const ensureConversation = mutation({
 
         if (!args.memberIds.includes(user._id as string)) {
             throw new Error("You must be a member of the conversation");
+        }
+
+        // Blocked users can't start (or reopen) a conversation in either direction.
+        const blockMessage = await getMessagingBlockMessage(
+            ctx,
+            user._id as string,
+            args.memberIds,
+        );
+        if (blockMessage) {
+            throw new ConvexError(blockMessage);
         }
 
         // Opening a chat from a listing counts as a "message" contact for the
@@ -146,6 +157,15 @@ export const sendMessage = mutation({
 
         if (!conversation.memberIds.includes(user._id as string)) {
             throw new Error("Not a member of this conversation");
+        }
+
+        const blockMessage = await getMessagingBlockMessage(
+            ctx,
+            user._id as string,
+            conversation.memberIds,
+        );
+        if (blockMessage) {
+            throw new ConvexError(blockMessage);
         }
 
         let text = args.text;

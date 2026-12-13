@@ -6,6 +6,7 @@ import { resolveTaxonomyFilter, shouldExcludePersonalListings } from "./taxonomy
 import { onlyActiveListings } from "./listingStatus";
 import { productsTable } from "./schema/products";
 import { loadUsdArsRate } from "./lib/exchangeRate";
+import { getHiddenAuthorIdsForViewer } from "./lib/blocks";
 import {
     discoverListings,
     listingFilterFields,
@@ -107,9 +108,14 @@ export const querySearch = query({
         // use up the 500-item window.
         const recentProducts: Doc<"products">[] = await onlyActiveListings(productQuery).take(500);
         const excludePersonal = shouldExcludePersonalListings(args.listingType, resolvedFamily);
+        // Listings from users the viewer blocked are hidden.
+        const hiddenAuthorIds = user
+            ? await getHiddenAuthorIdsForViewer(ctx)
+            : new Set<string>();
         
         const allMatchingProducts = recentProducts
             .filter(product => 
+                !hiddenAuthorIds.has(product.authorId) &&
                 (args.listingType ? product.type === args.listingType : true) &&
                 (excludePersonal ? product.familyId !== "personal" : true) &&
                 (
@@ -188,6 +194,7 @@ export const discover = query({
             offset: parseOffsetCursor(cursor),
             limit: Math.min(Math.max(limit ?? DISCOVER_DEFAULT_LIMIT, 1), DISCOVER_MAX_LIMIT),
             rate,
+            hiddenAuthorIds: await getHiddenAuthorIdsForViewer(ctx),
         });
 
         return {

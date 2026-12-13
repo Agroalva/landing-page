@@ -4,6 +4,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, mutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { authComponent } from "./auth";
+import { hasBlocked } from "./lib/blocks";
 import { getCategoryById, getFamilyById } from "../config/taxonomy";
 import { loadUsdArsRate } from "./lib/exchangeRate";
 import type { UsdArsRate } from "./lib/exchangeRate";
@@ -298,6 +299,10 @@ async function alertIfMatching(
     rate: UsdArsRate | null,
 ) {
     if (search.userId === product.authorId) {
+        return;
+    }
+    // No alerts for listings from users the search owner blocked.
+    if (await hasBlocked(ctx, search.userId, product.authorId)) {
         return;
     }
 

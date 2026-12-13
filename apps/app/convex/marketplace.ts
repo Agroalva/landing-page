@@ -8,6 +8,7 @@ import { onlyActiveListings } from "./listingStatus";
 import { listingStatusValidator } from "./schema/products";
 import { getListingStatus } from "../config/listing-status";
 import { loadUsdArsRate } from "./lib/exchangeRate";
+import { getHiddenAuthorIdsForViewer, withoutHiddenAuthors } from "./lib/blocks";
 import {
     discoverListings,
     listingFilterFields,
@@ -244,6 +245,9 @@ export const list = query({
             ).paginate(args.paginationOpts);
         }
 
+        // Listings from users the viewer blocked are hidden.
+        result = await withoutHiddenAuthors(ctx, result);
+
         return {
             page: await Promise.all(result.page.map((product: Doc<"products">) => toListingCard(ctx, product))),
             isDone: result.isDone,
@@ -274,6 +278,7 @@ export const discover = query({
             offset,
             limit: Math.min(Math.max(paginationOpts.numItems, 1), 50),
             rate: await loadUsdArsRate(ctx),
+            hiddenAuthorIds: await getHiddenAuthorIdsForViewer(ctx),
         });
 
         return {
