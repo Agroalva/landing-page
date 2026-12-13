@@ -8,6 +8,7 @@ import { api, type Id } from "@/lib/convex-api";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { FavoriteButton } from "./favorite-button";
 import { ListingStatusControls } from "./listing-status-controls";
+import { ReportProductButton } from "./report-product-dialog";
 import { useLiveListingStatus } from "./product-status-banner";
 import { Button } from "@/components/ui/button";
 import type { ListingStatus } from "../../../app/config/listing-status";
@@ -76,6 +77,7 @@ export function ProductActions({ productId, authorId, productName, type, initial
                 </>
             )}
             <Button type="button" variant="ghost" className="h-11 w-full rounded-full" onClick={share}><Share2 className="size-4" /> Compartir</Button>
+            {!isOwner && <ReportProductButton productId={productId} />}
         </div>
     );
 }

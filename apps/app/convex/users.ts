@@ -251,7 +251,23 @@ export const cleanupUserData = internalMutation({
             for (const favorite of productFavorites) {
                 await ctx.db.delete(favorite._id);
             }
+            const productReports = await ctx.db
+                .query("productReports")
+                .withIndex("by_productId", (q) => q.eq("productId", product._id))
+                .collect();
+            for (const report of productReports) {
+                await ctx.db.delete(report._id);
+            }
             await ctx.db.delete(product._id);
+        }
+
+        // 4b) Delete listing reports submitted by the user
+        const submittedProductReports = await ctx.db
+            .query("productReports")
+            .withIndex("by_reportedBy", (q) => q.eq("reportedBy", userId))
+            .collect();
+        for (const report of submittedProductReports) {
+            await ctx.db.delete(report._id);
         }
 
         // 5) Delete favorites created by the user
