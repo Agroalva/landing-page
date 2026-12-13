@@ -20,6 +20,7 @@ import {
     X,
 } from "lucide-react";
 import { api } from "@/lib/convex-api";
+import { useAutoLoadMore } from "@/hooks/use-auto-load-more";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { getSavedSearchTopLevel } from "@/lib/saved-searches";
 import type { MarketplaceListing } from "@/lib/marketplace";
@@ -80,6 +81,8 @@ const VIEW_OPTIONS: Array<{
     { id: "services", label: "Servicios", icon: Wrench },
     { id: "personnel", label: "Personal", icon: UsersRound },
 ];
+
+const PAGE_SIZE = 12;
 
 export function MarketplaceBrowser() {
     const pathname = usePathname();
@@ -145,7 +148,7 @@ export function MarketplaceBrowser() {
     const listResults = usePaginatedQuery(
         api.marketplace.list,
         usesDiscover ? "skip" : { search: query, familyId, categoryId, listingType },
-        { initialNumItems: 12 },
+        { initialNumItems: PAGE_SIZE },
     );
     const discoverResults = usePaginatedQuery(
         api.marketplace.discover,
@@ -164,9 +167,9 @@ export function MarketplaceBrowser() {
                 near,
             }
             : "skip",
-        { initialNumItems: 12 },
+        { initialNumItems: PAGE_SIZE },
     );
-    const { status, loadMore } = usesDiscover ? discoverResults : listResults;
+    const { status, loadMore: loadMorePage } = usesDiscover ? discoverResults : listResults;
     const rawResults = usesDiscover ? discoverResults.results : listResults.results;
     // discover pages by offset: drop repeats if listings shift between pages.
     const results = useMemo(() => {
@@ -179,6 +182,16 @@ export function MarketplaceBrowser() {
             return true;
         });
     }, [rawResults]);
+    // Pages can come back short or empty (e.g. every listing on it is from a
+    // blocked user); keep loading on our own instead of showing "no results".
+    const autoLoad = useAutoLoadMore({
+        status,
+        count: results.length,
+        pageSize: PAGE_SIZE,
+        loadMore: loadMorePage,
+        resetKey: `${usesDiscover ? "discover" : "list"}:${searchParams.toString()}`,
+    });
+    const loadMore = autoLoad.loadMore;
 
     const setParams = (changes: Record<string, string | undefined>) => {
         const next = new URLSearchParams(searchParams.toString());
@@ -440,7 +453,7 @@ export function MarketplaceBrowser() {
                 )}
             </div>
 
-            {status === "LoadingFirstPage" ? (
+            {status === "LoadingFirstPage" || (results.length === 0 && autoLoad.isAutoLoading) ? (
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {Array.from({ length: 8 }).map((_, index) => <div key={index} className="aspect-[3/4] animate-pulse rounded-[1.6rem] bg-stone-200/70" />)}
                 </div>
@@ -449,7 +462,12 @@ export function MarketplaceBrowser() {
                     <Search className="mx-auto size-10 text-emerald-700" />
                     <h2 className="mt-5 text-2xl font-bold text-stone-950">No encontramos publicaciones</h2>
                     <p className="mx-auto mt-2 max-w-md text-stone-600">Probá con otra búsqueda o quitá algunos filtros.</p>
-                    <Button type="button" variant="outline" onClick={clearFilters} className="mt-6 rounded-full bg-white px-6">Ver todas las publicaciones</Button>
+                    <div className="mt-6 flex flex-wrap justify-center gap-3">
+                        {status === "CanLoadMore" && (
+                            <Button type="button" variant="outline" onClick={loadMore} className="rounded-full bg-white px-6">Ver más publicaciones</Button>
+                        )}
+                        <Button type="button" variant="outline" onClick={clearFilters} className="rounded-full bg-white px-6">Ver todas las publicaciones</Button>
+                    </div>
                 </div>
             ) : (
                 <>
@@ -458,7 +476,7 @@ export function MarketplaceBrowser() {
                     </div>
                     {status !== "Exhausted" && (
                         <div className="mt-10 text-center">
-                            <Button variant="outline" className="rounded-full bg-white px-8" disabled={status === "LoadingMore"} onClick={() => loadMore(12)}>
+                            <Button variant="outline" className="rounded-full bg-white px-8" disabled={status === "LoadingMore"} onClick={loadMore}>
                                 {status === "LoadingMore" ? "Cargando..." : "Ver más publicaciones"}
                             </Button>
                         </div>

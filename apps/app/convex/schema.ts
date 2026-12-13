@@ -20,6 +20,8 @@ import {
 import { exchangeRatesTable } from "./schema/exchangeRates";
 import { savedSearchesTable, savedSearchAlertsTable } from "./schema/savedSearches";
 import { priceDropAlertsTable } from "./schema/priceDropAlerts";
+import { productReportsTable } from "./schema/productReports";
+import { userBlocksTable } from "./schema/userBlocks";
 
 export default defineSchema({
     // Better Auth will create internal tables automatically
@@ -45,4 +47,6 @@ export default defineSchema({
     savedSearches: savedSearchesTable,
     savedSearchAlerts: savedSearchAlertsTable,
     priceDropAlerts: priceDropAlertsTable,
+    productReports: productReportsTable,
+    userBlocks: userBlocksTable,
 });

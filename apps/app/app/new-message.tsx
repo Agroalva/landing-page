@@ -61,7 +61,10 @@ export default function NewMessageScreen() {
       // Navigate to chat
       router.replace(`/chat/${conversationId}`);
     } catch (error: any) {
-      Alert.alert("Error", error?.message || "No se pudo crear la conversación");
+      Alert.alert(
+        "Error",
+        typeof error?.data === "string" ? error.data : "No se pudo crear la conversación"
+      );
     }
   };
 

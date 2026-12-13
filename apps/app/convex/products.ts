@@ -7,6 +7,7 @@ import { getCategoryById } from "../config/taxonomy";
 import type { AttributeValueMap, CategoryId } from "../config/taxonomy";
 import { buildProductSearchText } from "./productSearch";
 import { onlyActiveListings } from "./listingStatus";
+import { withoutHiddenAuthors } from "./lib/blocks";
 import { listingStatusValidator } from "./schema/products";
 import { getClosedStatusForType, getListingStatus } from "../config/listing-status";
 import { recordDailyView } from "./productStats";
@@ -222,9 +223,10 @@ export const feed = query({
                 args.listingType,
             );
 
-            return await query
-                .order("desc")
-                .paginate(paginationOpts);
+            return await withoutHiddenAuthors(
+                ctx,
+                await query.order("desc").paginate(paginationOpts),
+            );
         }
 
         if (resolvedFamily) {
@@ -237,9 +239,10 @@ export const feed = query({
                 args.listingType,
             );
 
-            return await query
-                .order("desc")
-                .paginate(paginationOpts);
+            return await withoutHiddenAuthors(
+                ctx,
+                await query.order("desc").paginate(paginationOpts),
+            );
         }
 
         const excludePersonal = shouldExcludePersonalListings(args.listingType, resolvedFamily);
@@ -259,9 +262,10 @@ export const feed = query({
                 query = excludePersonalListings(query);
             }
 
-            return await query
-                .order("desc")
-                .paginate(paginationOpts);
+            return await withoutHiddenAuthors(
+                ctx,
+                await query.order("desc").paginate(paginationOpts),
+            );
         }
 
         let query = applyListingTypeFilter(
@@ -276,9 +280,10 @@ export const feed = query({
             query = excludePersonalListings(query);
         }
 
-        return await query
-            .order("desc")
-            .paginate(paginationOpts);
+        return await withoutHiddenAuthors(
+            ctx,
+            await query.order("desc").paginate(paginationOpts),
+        );
     },
 });
 

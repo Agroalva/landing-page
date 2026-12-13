@@ -8,6 +8,7 @@ import { api, type Id } from "@/lib/convex-api";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { FavoriteButton } from "./favorite-button";
 import { ListingStatusControls } from "./listing-status-controls";
+import { ReportProductButton } from "./report-product-dialog";
 import { useLiveListingStatus } from "./product-status-banner";
 import { Button } from "@/components/ui/button";
 import type { ListingStatus } from "../../../app/config/listing-status";
@@ -24,6 +25,7 @@ export function ProductActions({ productId, authorId, productName, type, initial
     const router = useRouter();
     const { user, isAuthenticated } = useAuthSession();
     const [busy, setBusy] = useState(false);
+    const [contactError, setContactError] = useState<string | null>(null);
     const ensureConversation = useMutation(api.conversations.ensureConversation);
     const deleteProduct = useMutation(api.products.deleteProduct);
     const status = useLiveListingStatus(productId, initialStatus);
@@ -36,9 +38,12 @@ export function ProductActions({ productId, authorId, productName, type, initial
             return;
         }
         setBusy(true);
+        setContactError(null);
         try {
             const conversationId = await ensureConversation({ memberIds: [user.id, authorId], productId: productId as Id<"products">, source: "web" });
             router.push(`/messages/${conversationId}`);
+        } catch (error) {
+            setContactError(error && typeof error === "object" && "data" in error && typeof error.data === "string" ? error.data : "No se pudo abrir la conversación. Probá de nuevo.");
         } finally { setBusy(false); }
     };
 
@@ -72,10 +77,12 @@ export function ProductActions({ productId, authorId, productName, type, initial
                     ) : (
                         <Button type="button" className="h-12 w-full rounded-full text-base" variant="secondary" disabled><Ban className="size-5" /> No disponible</Button>
                     )}
+                    {contactError && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{contactError}</p>}
                     <FavoriteButton productId={productId} />
                 </>
             )}
             <Button type="button" variant="ghost" className="h-11 w-full rounded-full" onClick={share}><Share2 className="size-4" /> Compartir</Button>
+            {!isOwner && <ReportProductButton productId={productId} />}
         </div>
     );
 }

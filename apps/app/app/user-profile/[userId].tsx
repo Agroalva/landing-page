@@ -48,6 +48,12 @@ export default function UserProfileScreen() {
   );
   const ensureConversation = useMutation(api.conversations.ensureConversation);
   const reportReview = useMutation(api.reviews.report);
+  const isBlocked = useQuery(
+    api.userBlocks.isBlocked,
+    params.userId && isAuthenticated ? { userId: params.userId } : "skip"
+  );
+  const blockUser = useMutation(api.userBlocks.block);
+  const unblockUser = useMutation(api.userBlocks.unblock);
 
   const currentUserId = user?.id || user?.userId;
   const isOwnProfile = currentUserId === params.userId;
@@ -67,6 +73,49 @@ export default function UserProfileScreen() {
       { text: "Spam", onPress: () => submitReport("spam") },
       { text: "Contenido inapropiado", onPress: () => submitReport("inappropriate") },
     ]);
+  };
+
+  const handleToggleBlock = () => {
+    if (!params.userId) return;
+    const userId = params.userId;
+    const name = profile?.displayName || "este usuario";
+
+    if (isBlocked) {
+      Alert.alert("Desbloquear usuario", `¿Desbloquear a ${name}?`, [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Desbloquear",
+          onPress: async () => {
+            try {
+              await unblockUser({ userId });
+            } catch (error: any) {
+              Alert.alert("Error", typeof error?.data === "string" ? error.data : "No se pudo desbloquear");
+            }
+          },
+        },
+      ]);
+      return;
+    }
+
+    Alert.alert(
+      "Bloquear usuario",
+      `${name} no podrá enviarte mensajes y dejarás de ver sus publicaciones en las búsquedas. Puedes desbloquearlo desde Configuración.`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Bloquear",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await blockUser({ userId });
+              Alert.alert("Usuario bloqueado", `Bloqueaste a ${name}.`);
+            } catch (error: any) {
+              Alert.alert("Error", typeof error?.data === "string" ? error.data : "No se pudo bloquear");
+            }
+          },
+        },
+      ]
+    );
   };
 
   if (authLoading) {
@@ -165,7 +214,12 @@ export default function UserProfileScreen() {
                     });
                     router.push(`/chat/${conversationId}`);
                   } catch (error: any) {
-                    Alert.alert("Error", error?.message || "No se pudo iniciar la conversación");
+                    Alert.alert(
+                      "Error",
+                      typeof error?.data === "string"
+                        ? error.data
+                        : "No se pudo iniciar la conversación"
+                    );
                   }
                 }}
               >
@@ -182,6 +236,23 @@ export default function UserProfileScreen() {
                 </Text>
               </TouchableOpacity>
             </View>
+          )}
+
+          {!isOwnProfile && isBlocked !== undefined && (
+            <TouchableOpacity
+              style={styles.blockButton}
+              onPress={handleToggleBlock}
+              accessibilityRole="button"
+            >
+              <Ionicons
+                name={isBlocked ? "lock-open-outline" : "ban-outline"}
+                size={16}
+                color={isBlocked ? "#2E7D32" : "#C62828"}
+              />
+              <Text style={[styles.blockButtonText, isBlocked && styles.unblockButtonText]}>
+                {isBlocked ? "Desbloquear usuario" : "Bloquear usuario"}
+              </Text>
+            </TouchableOpacity>
           )}
         </View>
 
@@ -444,6 +515,22 @@ const styles = StyleSheet.create({
     color: "#2E7D32",
     fontSize: 15,
     fontWeight: "600",
+  },
+  blockButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 14,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+  },
+  blockButtonText: {
+    color: "#C62828",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  unblockButtonText: {
+    color: "#2E7D32",
   },
   statsContainer: {
     flexDirection: "row",

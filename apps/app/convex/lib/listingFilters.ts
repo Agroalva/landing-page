@@ -456,12 +456,18 @@ export async function discoverListings(
         offset: number;
         limit: number;
         rate: UsdArsRate | null;
+        // Authors to leave out (e.g. users the viewer blocked).
+        hiddenAuthorIds?: Set<string>;
     },
 ) {
     const filters = normalizeListingFilters(args.filters);
     const candidates = await loadCandidateListings(ctx, filters);
+    const hiddenAuthorIds = args.hiddenAuthorIds;
     const matching = sortListings(
-        candidates.filter((product) => matchesListingFilters(product, filters, args.rate)),
+        candidates.filter((product) =>
+            !hiddenAuthorIds?.has(product.authorId) &&
+            matchesListingFilters(product, filters, args.rate),
+        ),
         args.sort ?? "recent",
         args.rate,
         filters.near,

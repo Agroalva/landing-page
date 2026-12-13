@@ -34,6 +34,7 @@ import {
   LISTING_STATUS_VISITOR_MESSAGES,
 } from "../../config/listing-status";
 import { ListingStatusActions } from "@/components/ListingStatusActions";
+import { ReportProductModal } from "@/components/ReportProductModal";
 import { LISTING_STATUS_COLORS } from "@/components/ListingStatusBadge";
 import {
   trackAddToWishlist,
@@ -60,6 +61,7 @@ export default function ProductDetailScreen() {
   const params = useLocalSearchParams();
   const productId = params.id as Id<"products">;
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [isReportModalVisible, setIsReportModalVisible] = useState(false);
   const trackedProductViewRef = useRef<string | null>(null);
   const { user, isAuthenticated, isLoading: isAuthLoading } = useAuthSession();
 
@@ -83,6 +85,10 @@ export default function ProductDetailScreen() {
   const ensureConversation = useMutation(api.conversations.ensureConversation);
   const deleteProduct = useMutation(api.products.deleteProduct);
   const recordContact = useMutation(api.productStats.recordContact);
+  const hasReported = useQuery(
+    api.productReports.hasReported,
+    isAuthenticated && productId ? { productId } : "skip"
+  );
 
   // Check if current user is the author
   const currentUserId = user?.id || user?.userId;
@@ -258,7 +264,10 @@ export default function ProductDetailScreen() {
       // Navigate to chat with conversationId (replace modal)
       router.replace(`/chat/${conversationId}`);
     } catch (error: any) {
-      Alert.alert("Error", error?.message || "No se pudo iniciar la conversación");
+      Alert.alert(
+        "Error",
+        typeof error?.data === "string" ? error.data : "No se pudo iniciar la conversación"
+      );
     }
   };
 
@@ -724,8 +733,34 @@ export default function ProductDetailScreen() {
               <Text style={styles.description}>{product.description}</Text>
             </View>
           )}
+
+          {showFullDetails && !isAuthor && (
+            <TouchableOpacity
+              style={styles.reportButton}
+              onPress={() => setIsReportModalVisible(true)}
+              disabled={hasReported !== false}
+              accessibilityRole="button"
+            >
+              <Ionicons
+                name={hasReported ? "checkmark-circle-outline" : "flag-outline"}
+                size={18}
+                color={hasReported ? "#2E7D32" : "#757575"}
+              />
+              <Text style={[styles.reportButtonText, hasReported && styles.reportButtonTextDone]}>
+                {hasReported ? "Publicación reportada" : "Reportar publicación"}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       </ScrollView>
+
+      {showFullDetails && !isAuthor && (
+        <ReportProductModal
+          productId={product._id}
+          visible={isReportModalVisible}
+          onClose={() => setIsReportModalVisible(false)}
+        />
+      )}
 
       {showGuestCta && isListingAvailable && (
         <View style={styles.guestCta}>
@@ -983,6 +1018,22 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     color: "#424242",
+  },
+  reportButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 24,
+    paddingVertical: 12,
+  },
+  reportButtonText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#757575",
+  },
+  reportButtonTextDone: {
+    color: "#2E7D32",
   },
   specificationsContainer: {
     backgroundColor: "#F5F5F5",

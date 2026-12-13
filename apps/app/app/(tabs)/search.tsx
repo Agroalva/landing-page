@@ -41,6 +41,7 @@ import type {
   SearchPoint,
 } from "../../components/SearchFiltersPanel";
 import { trackSearch } from "@/lib/meta-events";
+import { useAutoLoadMore, type LoadMoreStatus } from "@/hooks/use-auto-load-more";
 
 const RECENT_SEARCHES_KEY = "@agroalva_recent_searches";
 const MAX_RECENT_SEARCHES = 10;
@@ -782,6 +783,42 @@ export default function SearchScreen() {
     }
   };
 
+  // Pages can come back short or empty (e.g. every listing on it is from a
+  // blocked user); keep loading on our own so the list doesn't look empty.
+  const listingsStatus: LoadMoreStatus = usesDiscover
+    ? searchResults === undefined
+      ? searchProducts.length > 0
+        ? "LoadingMore"
+        : "LoadingFirstPage"
+      : searchResults.hasMore
+        ? "CanLoadMore"
+        : "Exhausted"
+    : isBrowseMode
+      ? browseStatus
+      : "Exhausted";
+  const listingsAutoLoad = useAutoLoadMore({
+    status: listingsStatus,
+    count: usesDiscover ? searchProducts.length : browseProducts.length,
+    pageSize: PAGE_SIZE,
+    loadMore: (numItems) => {
+      if (usesDiscover) {
+        handleLoadMoreSearchResults();
+      } else {
+        loadMoreBrowseProducts(numItems);
+      }
+    },
+    resetKey: `${usesDiscover ? "discover" : "feed"}:${searchKey}`,
+  });
+  // Nothing to show yet, but more pages are on their way.
+  const isFillingEmptyList =
+    (usesDiscover ? searchProducts.length : browseProducts.length) === 0 &&
+    listingsAutoLoad.isAutoLoading;
+  // Automatic loading gave up with nothing to show, but there are more pages.
+  const canLoadMoreIntoEmptyList =
+    (usesDiscover ? searchProducts.length : browseProducts.length) === 0 &&
+    listingsStatus === "CanLoadMore" &&
+    !listingsAutoLoad.isAutoLoading;
+
   const handleScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
     const distanceFromBottom =
@@ -791,11 +828,7 @@ export default function SearchScreen() {
       return;
     }
 
-    if (usesDiscover) {
-      handleLoadMoreSearchResults();
-    } else if (isBrowseMode && browseStatus === "CanLoadMore") {
-      loadMoreBrowseProducts(PAGE_SIZE);
-    }
+    listingsAutoLoad.loadMore();
   };
   const serviceResults = useMemo(
     () =>
@@ -1124,7 +1157,7 @@ export default function SearchScreen() {
                 : "Resultados recientes de productos físicos dentro del filtro actual."}
             </Text>
 
-            {isLoadingFirstBrowsePage ? (
+            {isLoadingFirstBrowsePage || isFillingEmptyList ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator size="large" color="#1B5E20" />
               </View>
@@ -1150,6 +1183,15 @@ export default function SearchScreen() {
                     ? "Prueba ampliando el rango de precio o año, u otra familia."
                     : "Prueba con otra familia o elimina la categoría para ampliar resultados."}
                 </Text>
+                {canLoadMoreIntoEmptyList && (
+                  <TouchableOpacity
+                    style={styles.loadMoreButton}
+                    onPress={listingsAutoLoad.loadMore}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.loadMoreButtonText}>Buscar más publicaciones</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             )}
           </View>
@@ -1157,7 +1199,7 @@ export default function SearchScreen() {
 
         {hasSearchTerm && (
           <View style={styles.section}>
-            {isLoadingFirstSearchPage ? (
+            {isLoadingFirstSearchPage || (isFillingEmptyList && usesDiscover) ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator size="large" color="#1B5E20" />
               </View>
@@ -1248,6 +1290,15 @@ export default function SearchScreen() {
                       <Text style={styles.emptyBody}>
                         Cambia la búsqueda o ajusta familia y categoría para ampliar resultados.
                       </Text>
+                      {canLoadMoreIntoEmptyList && (
+                        <TouchableOpacity
+                          style={styles.loadMoreButton}
+                          onPress={listingsAutoLoad.loadMore}
+                          accessibilityRole="button"
+                        >
+                          <Text style={styles.loadMoreButtonText}>Buscar más publicaciones</Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
                   )}
 
@@ -1400,6 +1451,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     paddingVertical: 4,
+  },
+  loadMoreButton: {
+    marginTop: 14,
+    borderWidth: 1,
+    borderColor: "#1B5E20",
+    borderRadius: 999,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+  },
+  loadMoreButtonText: {
+    color: "#1B5E20",
+    fontSize: 14,
+    fontWeight: "700",
   },
   emptyState: {
     alignItems: "center",
