@@ -1,8 +1,13 @@
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Platform } from "react-native";
+import { useAndroidBottomInset } from "@/hooks/use-android-bottom-inset";
 
 export default function TabLayout() {
+  // Setting a fixed height turns off React Navigation's own inset handling,
+  // so add the Android system bar ourselves (0 on iOS and Android <= 15).
+  const androidBottomInset = useAndroidBottomInset();
+
   return (
     <Tabs
       screenOptions={{
@@ -13,8 +18,8 @@ export default function TabLayout() {
           backgroundColor: "#FFFFFF",
           borderTopWidth: 0,
           borderTopColor: "transparent",
-          height: Platform.OS === "ios" ? 88 : 60,
-          paddingBottom: Platform.OS === "ios" ? 28 : 8,
+          height: Platform.OS === "ios" ? 88 : 60 + androidBottomInset,
+          paddingBottom: Platform.OS === "ios" ? 28 : 8 + androidBottomInset,
           paddingTop: 8,
           shadowColor: "#000",
           shadowOffset: { width: 0, height: -2 },

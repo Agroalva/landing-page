@@ -10,6 +10,11 @@ import {
   Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  BOTTOM_BAR_PADDING,
+  getBottomBarPadding,
+  useAndroidBottomInset,
+} from "@/hooks/use-android-bottom-inset";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useLocalSearchParams, Redirect } from "expo-router";
 import { useAuthSession } from "@/hooks/use-session";
@@ -41,6 +46,10 @@ import {
 
 export default function EditProductScreen() {
   const router = useRouter();
+  // Android 16 draws under the system navigation bar: keep the bottom bar
+  // above it (no change on iOS and Android <= 15).
+  const androidBottomInset = useAndroidBottomInset();
+  const bottomBarPadding = getBottomBarPadding(androidBottomInset);
   const params = useLocalSearchParams();
   const productId = params.id as Id<"products">;
   const { isAuthenticated, isLoading: authLoading, user } = useAuthSession();
@@ -766,7 +775,11 @@ export default function EditProductScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        // Extra room for the taller bottom bar on Android 16 (0 elsewhere).
+        contentContainerStyle={{ paddingBottom: bottomBarPadding - BOTTOM_BAR_PADDING }}
+      >
         {/* Image Upload */}
         <View style={styles.section}>
           <Text style={styles.label}>
@@ -1056,7 +1069,7 @@ export default function EditProductScreen() {
       </ScrollView>
 
       {/* Bottom Button */}
-      <View style={styles.bottomContainer}>
+      <View style={[styles.bottomContainer, { paddingBottom: bottomBarPadding }]}>
         <TouchableOpacity 
           style={[styles.publishButton, loading && styles.publishButtonDisabled]} 
           onPress={handleUpdate}

@@ -12,6 +12,10 @@ import {
   Share,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  getBottomBarPadding,
+  useAndroidBottomInset,
+} from "@/hooks/use-android-bottom-inset";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useLocalSearchParams, type Href } from "expo-router";
 import { useQuery, useMutation } from "convex/react";
@@ -60,6 +64,10 @@ export default function ProductDetailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const productId = params.id as Id<"products">;
+  // Android 16 draws under the system navigation bar: keep the bottom bars
+  // above it (no change on iOS and Android <= 15).
+  const androidBottomInset = useAndroidBottomInset();
+  const bottomBarPadding = getBottomBarPadding(androidBottomInset);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isReportModalVisible, setIsReportModalVisible] = useState(false);
   const trackedProductViewRef = useRef<string | null>(null);
@@ -763,7 +771,7 @@ export default function ProductDetailScreen() {
       )}
 
       {showGuestCta && isListingAvailable && (
-        <View style={styles.guestCta}>
+        <View style={[styles.guestCta, { paddingBottom: bottomBarPadding }]}>
           <Text style={styles.guestCtaText}>
             Inicia sesión para contactar al vendedor
           </Text>
@@ -778,7 +786,7 @@ export default function ProductDetailScreen() {
 
       {/* Author: manage the publication status instead of contacting themselves */}
       {!!isAuthor && (
-        <View style={styles.bottomBar}>
+        <View style={[styles.bottomBar, { paddingBottom: bottomBarPadding }]}>
           <ListingStatusActions
             productId={product._id}
             type={product.type}
@@ -790,7 +798,7 @@ export default function ProductDetailScreen() {
 
       {/* Bottom Contact Bar (hidden when the listing is paused, sold or rented) */}
       {showFullDetails && !isAuthor && isListingAvailable && (
-        <View style={styles.bottomBar}>
+        <View style={[styles.bottomBar, { paddingBottom: bottomBarPadding }]}>
           <TouchableOpacity style={styles.contactButton} onPress={handleCall}>
             <Ionicons name="call" size={20} color="#FFFFFF" />
             <Text style={styles.contactButtonText}>Llamar</Text>
