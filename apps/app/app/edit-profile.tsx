@@ -12,6 +12,7 @@ import {
   Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useAndroidBottomInset } from "@/hooks/use-android-bottom-inset";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, Redirect } from "expo-router";
 import { useAuthSession } from "@/hooks/use-session";
@@ -23,6 +24,8 @@ import { Id } from "../convex/_generated/dataModel";
 
 export default function EditProfileScreen() {
   const router = useRouter();
+  // Keep the last field clear of the Android 16 system bar (0 elsewhere).
+  const androidBottomInset = useAndroidBottomInset();
   const { isAuthenticated, isLoading } = useAuthSession();
   const profile = useQuery(api.users.getMe);
   const updateProfile = useMutation(api.users.updateProfile);
@@ -188,7 +191,10 @@ export default function EditProfileScreen() {
         <ScrollView
           ref={scrollViewRef}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: 32 + androidBottomInset },
+          ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
         >
